@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estación de Acceso Natural — Simulador Interactivo (Andrés, 1.º CFGB)</title>
+  <style>
+    :root {
+      --navy: #070d1a;
+      --card: #101b33;
+      --ink: #f8fafc;
+      --muted: #cbd5e1;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --sky: #38bdf8;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--navy);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0.9rem;
+      user-select: none;
+    }
+
+    .app {
+      max-width: 1160px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    /* MODAL DE BIENVENIDA RESUMIDA */
+    .welcome-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 20, 0.9);
+      backdrop-filter: blur(7px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .welcome-overlay.hidden { display: none; }
+
+    .welcome-card {
+      background: linear-gradient(145deg, #13213d 0%, #0c1528 100%);
+      border: 2px solid var(--sky);
+      border-radius: 18px;
+      max-width: 560px;
+      width: 100%;
+      padding: 1.35rem 1.5rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .welcome-card h2 { font-size: 1.22rem; font-weight: 800; }
+
+    .headset-pill {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid var(--amber);
+      border-radius: 10px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.82rem;
+      color: #fef3c7;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .mini-guide {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: 0.83rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .mini-guide-row {
+      background: #091122;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 0.6rem 0.8rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+    }
+
+    .tag-demo {
+      background: #1e293b;
+      border: 1px solid var(--sky);
+      color: var(--ink);
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-start-sim {
+      background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+      color: #042f2e;
+      border: none;
+      border-radius: 11px;
+      padding: 0.78rem 1.2rem;
+      font-size: 0.95rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* Cabecera HUD */
+    .hud {
+      background: var(--card);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-left: 6px solid var(--emerald);
+      border-radius: 14px;
+      padding: 0.8rem 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .hud h1 { font-size: 1.14rem; font-weight: 800; }
+    .hud p { font-size: 0.8rem; color: var(--muted); }
+    .hud-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+    .btn {
+      background: #1e293b;
+      color: var(--ink);
+      border: 1.5px solid var(--sky);
+      padding: 0.42rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .btn:hover { background: var(--sky); color: #082f49; }
+    .btn.active-empathy { background: var(--amber); border-color: var(--amber); color: #451a03; }
+    .btn.active-mic { background: var(--emerald); border-color: var(--emerald); color: #052e16; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.58fr 1fr;
+      gap: 0.85rem;
+    }
+
+    @media (max-width: 920px) { .workspace { grid-template-columns: 1fr; } }
+
+    .viewport {
+      position: relative;
+      background: #0d172a;
+      border: 3px solid rgba(56, 189, 248, 0.4);
+      border-radius: 16px;
+      overflow: hidden;
+      aspect-ratio: 1536 / 1024;
+      cursor: none;
+    }
+
+    .viewport.proximity-alert {
+      border-color: var(--danger);
+      box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.8), 0 0 24px rgba(239, 68, 68, 0.85);
+    }
+
+    .proximity-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(185, 28, 28, 0.96);
+      color: #fff;
+      border: 2px solid #fecaca;
+      padding: 0.38rem 0.95rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      z-index: 45;
+      display: none;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .viewport.proximity-alert .proximity-banner { display: block; }
+
+    /* Aviso si falta el archivo estacion_base.png */
+    .missing-img-box {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      background: rgba(8, 15, 30, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 1.5rem;
+      text-align: center;
+      cursor: default;
+    }
+
+    .missing-img-box.show { display: flex; }
+
+    .btn-load-img {
+      background: var(--amber);
+      color: #451a03;
+      border: none;
+      border-radius: 999px;
+      padding: 0.65rem 1.2rem;
+      font-weight: 900;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .empathy-nudge {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      border: 2px solid var(--amber);
+      border-radius: 14px;
+      padding: 0.65rem 1rem;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+      width: 92%;
+      max-width: 520px;
+      cursor: default;
+    }
+
+    .empathy-nudge.visible { display: flex; }
+    .empathy-nudge p { font-size: 0.79rem; color: #fef3c7; line-height: 1.35; flex: 1; }
+
+    .btn-switch-andres {
+      background: var(--amber);
+      color: #451a03;
+      border: none;
+      border-radius: 999px;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.76rem;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .bg-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      transition: filter 0.35s ease;
+      pointer-events: none;
+    }
+
+    .empathy-on .photo-base { filter: blur(8px) brightness(0.28); }
+    .photo-focus { clip-path: circle(0px at 50% 50%); filter: blur(1.2px) contrast(1.08); }
+    .empathy-on .photo-focus { clip-path: circle(92px at var(--mx, 50%) var(--my, 50%)); }
+
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .node-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 14px;
+      border: 2px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 23, 42, 0.25);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 4px;
+    }
+
+    .node-tag {
+      background: rgba(8, 15, 30, 0.88);
+      border: 1px solid var(--sky);
+      color: #fff;
+      font-size: 0.67rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    @keyframes haloPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.85); border-color: #10b981; transform: translate(-50%, -50%) scale(1); }
+      50% { box-shadow: 0 0 22px 6px rgba(56, 189, 248, 0.9); border-color: #38bdf8; transform: translate(-50%, -50%) scale(1.05); }
+    }
+
+    @keyframes alarmPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.95); border-color: #ef4444; transform: translate(-50%, -50%) scale(1); }
+      50% { box-shadow: 0 0 26px 8px rgba(245, 158, 11, 0.95); border-color: #fca5a5; transform: translate(-50%, -50%) scale(1.07); }
+    }
+
+    .node-pin.is-blinking { animation: haloPulse 0.95s infinite ease-in-out; }
+    .node-pin.is-alarm-blinking { animation: alarmPulse 0.42s infinite ease-in-out; }
+
+    .hotspot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px dashed rgba(248, 250, 252, 0.65);
+      background: rgba(56, 189, 248, 0.14);
+      z-index: 30;
+      cursor: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 0.68rem;
+      color: #fff;
+    }
+
+    .hotspot.danger-zone { border-color: rgba(239, 68, 68, 0.9); background: rgba(239, 68, 68, 0.22); }
+
+    .hand-cursor {
+      position: absolute;
+      left: var(--mx, 50%);
+      top: var(--my, 50%);
+      transform: translate(-25%, -20%);
+      pointer-events: none;
+      z-index: 40;
+      font-size: 2.15rem;
+    }
+
+    .hand-cursor.clicking { transform: translate(-25%, -20%) scale(0.85); }
+
+    .sidebar {
+      background: var(--card);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 16px;
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.7rem;
+    }
+
+    .phase-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+
+    .p-card {
+      background: #0b1324;
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 0.55rem;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .p-card.active { border-color: var(--emerald); background: #162b4d; transform: scale(1.03); }
+    .p-card small { display: block; font-size: 0.66rem; color: var(--amber); font-weight: 800; text-transform: uppercase; }
+    .p-card strong { font-size: 0.83rem; }
+
+    .status-monitor {
+      background: #070d19;
+      border: 1.5px solid var(--sky);
+      border-radius: 12px;
+      padding: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .status-monitor h2 { font-size: 0.94rem; color: var(--emerald); }
+    .status-monitor p { font-size: 0.82rem; line-height: 1.4; color: var(--muted); }
+
+    .voice-commands { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.15rem; }
+
+    .cmd-chip {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #e2e8f0;
+      font-size: 0.71rem;
+      padding: 0.26rem 0.52rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .cmd-chip.highlight-cmd { border-color: var(--emerald); color: #6ee7b7; }
+
+    .meter-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #052e16;
+      border: 1px solid var(--emerald);
+      border-radius: 8px;
+      padding: 0.42rem 0.7rem;
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #a7f3d0;
+    }
+
+    .meter-bar.alarm { background: #450a0a; border-color: var(--danger); color: #fecaca; }
+
+    .ethics {
+      background: var(--card);
+      border: 1px solid var(--amber);
+      border-radius: 12px;
+      padding: 0.6rem 1rem;
+      font-size: 0.77rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .ethics strong { color: var(--amber); }
+  </style>
+</head>
+<body>
+
+  <!-- MENÚ DE BIENVENIDA -->
+  <div class="welcome-overlay" id="welcome-modal" role="dialog" aria-modal="true">
+    <div class="welcome-card">
+      <h2>Estación de Acceso Natural — Andrés (1.º CFGB Electricidad)</h2>
+      <div class="headset-pill">
+        <span>🎧</span>
+        <div><strong>Activa tus cascos o altavoces</strong> para vivir la experiencia completa con voz guía y alarmas sonoras.</div>
+      </div>
+      <div class="mini-guide">
+        <div class="mini-guide-row">
+          <span class="tag-demo">👁️ Visión</span>
+          <div>Comenzarás en <strong>Vista Docente</strong>. El botón superior <strong>👁️</strong> alterna entre la visión del profesor y la de <strong>Andrés (AV &lt; 0,05)</strong>.</div>
+        </div>
+        <div class="mini-guide-row">
+          <span class="tag-demo">🎙️ Voz</span>
+          <div>Pulsa <strong>🎙️ Activar Micrófono</strong> para hablar directamente o pulsa los <strong>comandos programados</strong> en pantalla.</div>
+        </div>
+      </div>
+      <button class="btn-start-sim" onclick="startSimulation()">▶️ Comenzar en Fase 1 (Vista Docente)</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <header class="hud">
+      <div>
+        <h1>Estación de Acceso Natural — Simulador Interactivo (Andrés, AV &lt; 0,05)</h1>
+        <p>Explora las fases sobre la ilustración del puesto, acerca la mano al panel o usa comandos de voz</p>
+      </div>
+      <div class="hud-actions">
+        <button class="btn" onclick="openWelcome()">❓ Guía</button>
+        <button class="btn" onclick="document.getElementById('img-picker').click()">🖼️ Cambiar Imagen</button>
+        <input type="file" id="img-picker" accept="image/*" style="display:none" onchange="loadLocalImageFile(event)" />
+        <button class="btn" id="btn-empathy" onclick="toggleEmpathy()">👁️ Vista Docente (Cambiar a Andrés)</button>
+        <button class="btn" id="btn-mic" onclick="toggleMic()">🎙️ Activar Micrófono</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div class="viewport" id="viewport" onmousemove="moveHand(event)" onmousedown="pressHand(true)" onmouseup="pressHand(false)">
+        <!-- Aviso si estacion_base.png no se encuentra -->
+        <div class="missing-img-box" id="missing-img-box">
+          <div style="font-size:2rem;">🖼️</div>
+          <strong style="color:#f59e0b; font-size:1rem;">No se ha encontrado el archivo <code>estacion_base.png</code></strong>
+          <p style="font-size:0.83rem; color:#cbd5e1; max-width:410px;">
+            Asegúrate de subir tu imagen a GitHub con el nombre exacto <strong>estacion_base.png</strong> en la misma carpeta que <code>index.html</code>, o selecciónala ahora desde tu PC:
+          </p>
+          <button class="btn-load-img" onclick="document.getElementById('img-picker').click()">📂 Seleccionar imagen desde mi PC</button>
+        </div>
+
+        <div class="proximity-banner">🚨 CÁMARA EDGE: ¡ZONA DE RIESGO DETECTADA ANTES DEL CONTACTO!</div>
+
+        <div class="empathy-nudge" id="empathy-nudge">
+          <p>👁️ <strong>¿Probamos la experiencia inmersiva?</strong> Cambia ahora a la visión de <strong>Andrés (AV &lt; 0,05)</strong> para sentir cómo le guía la estación.</p>
+          <button class="btn-switch-andres" onclick="switchToAndresFromInvite()">Activar Visión Andrés</button>
+        </div>
+
+        <!-- Carga intentando estacion_base.png y probando alternativas comunes si falla -->
+        <img id="img-base" class="bg-photo photo-base" src="./estacion_base.png" alt="Estación de trabajo adaptada" onerror="tryNextImagePath(this)" />
+        <img id="img-focus" class="bg-photo photo-focus" src="./estacion_base.png" alt="" />
+
+        <div class="overlay-layer">
+          <div class="node-pin el-pc" style="left: 13.5%; top: 22%; width: 22%; height: 28%;"><span class="node-tag">💻 PC Edge Local</span></div>
+          <div class="node-pin el-camera" style="left: 51%; top: 15%; width: 17%; height: 22%;"><span class="node-tag">📷 Cámara Visión</span></div>
+          <div class="node-pin el-voice" style="left: 84%; top: 21%; width: 26%; height: 26%;"><span class="node-tag">🎙️ Voz + Micrófono</span></div>
+          <div class="node-pin el-headset" style="left: 30.5%; top: 27.5%; width: 7.5%; height: 11%; border-radius: 50%;"><span class="node-tag" style="transform: translateY(22px);">🎧 Cascos BT</span></div>
+          <div class="node-pin el-panel" style="left: 69.5%; top: 53%; width: 32%; height: 52%;"><span class="node-tag">⚡ Panel Eléctrico</span></div>
+          <div class="node-pin el-pia-lines" style="left: 61.5%; top: 43%; width: 11%; height: 23%;"></div>
+          <div class="node-pin el-danger-zone" style="left: 75%; top: 37%; width: 14%; height: 11%;"></div>
+          <div class="node-pin el-meter" style="left: 89.5%; top: 76%; width: 16%; height: 32%;"><span class="node-tag">📟 Polímetro BT</span></div>
+          <svg viewBox="0 0 1000 666" style="position:absolute; inset:0; width:100%; height:100%;">
+            <path id="bt-wave" d="M 835 480 Q 560 220 325 185" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="10 8" opacity="0.35" />
+          </svg>
+        </div>
+
+        <div class="hotspot" style="left: 61.5%; top: 41%;" onclick="probePoint('pia')">PIA</div>
+        <div class="hotspot" style="left: 76%; top: 56%;" onclick="probePoint('s1')">S1</div>
+        <div class="hotspot" style="left: 71%; top: 71%;" onclick="probePoint('serie')">76,6V</div>
+        <div class="hotspot danger-zone" style="left: 75%; top: 37%;" onclick="probePoint('error')">⚠️</div>
+
+        <div class="hand-cursor" id="hand-cursor">🤚</div>
+      </div>
+
+      <aside class="sidebar">
+        <div>
+          <div style="font-size:0.73rem; color:var(--sky); font-weight:800; text-transform:uppercase; margin-bottom:0.4rem;">
+            4 Fases de la Estación (Los iconos sobre la imagen parpadean):
+          </div>
+          <div class="phase-grid">
+            <button class="p-card active" id="p-1" onclick="setPhase(1)"><small>Fase 1 · Entrada</small><strong>🎙️ Voz y Micrófono</strong></button>
+            <button class="p-card" id="p-2" onclick="setPhase(2)"><small>Fase 2 · Visión Edge</small><strong>📷 Cámara + PC Local</strong></button>
+            <button class="p-card" id="p-3" onclick="setPhase(3)"><small>Fase 3 · Retorno Audio</small><strong>🎧 Cascos BT + Polímetro</strong></button>
+            <button class="p-card" id="p-4" onclick="setPhase(4)"><small>Fase 4 · Acción Taller</small><strong>⚡ Panel y Control PRL</strong></button>
+          </div>
+        </div>
+
+        <div class="status-monitor">
+          <h2 id="phase-title">Fase 1: Órdenes por voz y captura en micrófono</h2>
+          <p id="phase-desc">Andrés habla con manos libres. Las ondas sonoras llegan al micrófono direccional local y al PC Edge sin usar ratón ni teclado.</p>
+          <div class="meter-bar" id="meter-bar">
+            <span>🎧 CASCOS BT / POLÍMETRO:</span>
+            <strong id="meter-val">0.00 V · LISTO</strong>
+          </div>
+          <div style="font-size:0.71rem; color:var(--muted); margin-top:0.15rem;">Di por micrófono o pulsa un comando programado:</div>
+          <div class="voice-commands">
+            <button class="cmd-chip highlight-cmd" onclick="runVoiceCommand('indícame cómo proceder')">🗣️ "Indícame cómo proceder"</button>
+            <button class="cmd-chip highlight-cmd" onclick="runVoiceCommand('dime la lectura del polímetro')">🗣️ "Dime la lectura del polímetro"</button>
+            <button class="cmd-chip" onclick="runVoiceCommand('fase uno')">🗣️ "Fase 1"</button>
+            <button class="cmd-chip" onclick="runVoiceCommand('fase dos')">🗣️ "Fase 2"</button>
+            <button class="cmd-chip" onclick="runVoiceCommand('alarma')">🗣️ "Alarma"</button>
+            <button class="cmd-chip" onclick="runVoiceCommand('panel')">🗣️ "Panel"</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="ethics">
+      <div><strong>🛡️ Privacidad Biométrica:</strong> Procesamiento 100 % local en Edge (sin nube).</div>
+      <div><strong>⚖️ Neuroderechos y RGPD:</strong> Soberanía del rastro vocal y principio de reversibilidad.</div>
+      <div><strong>👨‍🏫 Control Humano (AI Act 2024):</strong> El profesor verifica el tablero antes de dar tensión a 230 V.</div>
+    </footer>
+  </div>
+
+  <script>
+    const FALLBACK_PATHS = ['./estacion_base.jpg', './estacion_base.jpeg', './ESTACION_BASE.png', './ESTACION_BASE.PNG', './image_fc66a0.png'];
+    let fallbackIdx = 0;
+
+    function tryNextImagePath(imgEl) {
+      if (fallbackIdx < FALLBACK_PATHS.length) {
+        const nextSrc = FALLBACK_PATHS[fallbackIdx++];
+        imgEl.src = nextSrc;
+        document.getElementById('img-focus').src = nextSrc;
+      } else {
+        document.getElementById('missing-img-box').classList.add('show');
+      }
+    }
+
+    function loadLocalImageFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      document.getElementById('img-base').src = url;
+      document.getElementById('img-focus').src = url;
+      document.getElementById('missing-img-box').classList.remove('show');
+    }
+
+    // Permitir pegar imagen directamente con Ctrl+V
+    window.addEventListener('paste', (e) => {
+      const item = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith('image/'));
+      if (item) {
+        const url = URL.createObjectURL(item.getAsFile());
+        document.getElementById('img-base').src = url;
+        document.getElementById('img-focus').src = url;
+        document.getElementById('missing-img-box').classList.remove('show');
+      }
+    });
+
+    let empathyMode = false;
+    let recognition = null;
+    let micActive = false;
+    let proximityTriggered = false;
+    let lastAlarmMs = 0;
+    const exploredPhases = new Set();
+    let inviteShown = false;
+
+    const PHASE_DATA = {
+      1: {
+        title: 'Fase 1: Órdenes por voz y captura en micrófono',
+        desc: 'Andrés da instrucciones por voz manteniendo ambas manos libres. El micrófono direccional y el PC Edge procesan la orden en local.',
+        speech: 'Fase 1. Voz y micrófono activos escuchando instrucciones.',
+        blink: ['.el-voice', '.el-pc']
+      },
+      2: {
+        title: 'Fase 2: Cámara cenital y procesamiento local (Edge)',
+        desc: 'La cámara cenital y el portátil supervisan el panel en tiempo real, haciendo de ojos digitales y detectando riesgos antes del contacto.',
+        speech: 'Fase 2. Cámara y ordenador local supervisando el panel.',
+        blink: ['.el-camera', '.el-pc', '.el-panel']
+      },
+      3: {
+        title: 'Fase 3: Cascos Bluetooth, polímetro y avisos sonoros',
+        desc: 'Los cascos Bluetooth reciben las mediciones del polímetro y emiten alarmas sonoras si la cámara detecta una zona de riesgo.',
+        speech: 'Fase 3. Cascos Bluetooth conectados al polímetro y alertas sonoras.',
+        blink: ['.el-headset', '.el-meter', '.el-camera']
+      },
+      4: {
+        title: 'Fase 4: Montaje pautado en panel y supervisión PRL',
+        desc: 'Andrés ejecuta el montaje guiado paso a paso. El docente verifica físicamente el tablero antes de dar tensión a 230 V.',
+        speech: 'Fase 4. Panel eléctrico en verificación bajo supervisión del profesor.',
+        blink: ['.el-panel', '.el-camera', '.el-headset']
+      }
+    };
+
+    function startSimulation() {
+      document.getElementById('welcome-modal').classList.add('hidden');
+      setPhase(1, false);
+    }
+
+    function openWelcome() { document.getElementById('welcome-modal').classList.remove('hidden'); }
+
+    function registerInteractionAndCheckInvite(phaseNum) {
+      exploredPhases.add(phaseNum);
+      if (!empathyMode && !inviteShown && exploredPhases.size >= 2) {
+        inviteShown = true;
+        document.getElementById('empathy-nudge').classList.add('visible');
+        setTimeout(() => {
+          speak('Ya has explorado el puesto desde la vista del docente. Ahora te invito a cambiar a la visión de Andrés pulsando el botón del ojo: notarás una experiencia mucho más inmersiva al sentir cómo la voz y los avisos sonoros le guían con baja visión.');
+        }, 1600);
+      }
+    }
+
+    function switchToAndresFromInvite() { if (!empathyMode) toggleEmpathy(); }
+
+    function applyBlink(selectors, isAlarm = false) {
+      document.querySelectorAll('.is-blinking, .is-alarm-blinking').forEach(el => el.classList.remove('is-blinking', 'is-alarm-blinking'));
+      selectors.forEach(sel => document.querySelectorAll(sel).forEach(el => el.classList.add(isAlarm ? 'is-alarm-blinking' : 'is-blinking')));
+      const btWave = document.getElementById('bt-wave');
+      if (btWave) btWave.style.opacity = (selectors.includes('.el-meter') || selectors.includes('.el-headset')) ? '1' : '0.25';
+    }
+
+    function moveHand(e) {
+      const vp = e.currentTarget;
+      const rect = vp.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      vp.style.setProperty('--mx', x + '%');
+      vp.style.setProperty('--my', y + '%');
+
+      const dist = Math.hypot(x - 75, y - 37);
+      const isNearDanger = dist < 12.5;
+
+      if (isNearDanger && !proximityTriggered) {
+        proximityTriggered = true;
+        vp.classList.add('proximity-alert');
+        applyBlink(['.el-camera', '.el-headset', '.el-danger-zone'], true);
+        document.getElementById('meter-bar').classList.add('alarm');
+        document.getElementById('meter-val').textContent = '⚠️ ALERTA PROXIMIDAD · ZONA DE RIESGO';
+        const now = Date.now();
+        if (now - lastAlarmMs > 2600) {
+          lastAlarmMs = now;
+          playTone('alarm');
+          speak('Atención. La cámara detecta aproximación a una zona de riesgo. Detén la mano.');
+        }
+      } else if (!isNearDanger && proximityTriggered) {
+        proximityTriggered = false;
+        vp.classList.remove('proximity-alert');
+        document.getElementById('meter-bar').classList.remove('alarm');
+        document.getElementById('meter-val').textContent = '0.00 V · ENTORNO SEGURO';
+        setPhase(2, true);
+      }
+    }
+
+    function pressHand(down) {
+      const hand = document.getElementById('hand-cursor');
+      hand.textContent = down ? '👆' : '🤚';
+      hand.classList.toggle('clicking', down);
+    }
+
+    function toggleEmpathy() {
+      empathyMode = !empathyMode;
+      const vp = document.getElementById('viewport');
+      const btn = document.getElementById('btn-empathy');
+      vp.classList.toggle('empathy-on', empathyMode);
+      btn.classList.toggle('active-empathy', empathyMode);
+      document.getElementById('empathy-nudge').classList.remove('visible');
+
+      if (empathyMode) {
+        btn.textContent = '👁️ Visión Andrés: ON (AV < 0,05)';
+        speak('Modo inmersivo activado. Estás experimentando la baja visión de Andrés: el entorno se difumina y solo percibes el foco cercano a tu mano, guiado por la voz y tus cascos Bluetooth.');
+      } else {
+        btn.textContent = '👁️ Vista Docente (Cambiar a Andrés)';
+        speak('Vista completa del docente activada.');
+      }
+    }
+
+    function playTone(type) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0.14;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = type === 'ok' ? 'sine' : 'sawtooth';
+        osc.frequency.setValueAtTime(type === 'ok' ? 1046 : 240, ctx.currentTime);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, type === 'ok' ? 220 : 380);
+      } catch (e) {}
+    }
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'es-ES';
+      u.rate = 1.04;
+      window.speechSynthesis.speak(u);
+    }
+
+    function setPhase(n, silent = false) {
+      [1, 2, 3, 4].forEach(i => document.getElementById('p-' + i).classList.toggle('active', i === n));
+      document.getElementById('phase-title').textContent = PHASE_DATA[n].title;
+      document.getElementById('phase-desc').textContent = PHASE_DATA[n].desc;
+      applyBlink(PHASE_DATA[n].blink, false);
+      if (!silent) {
+        speak(PHASE_DATA[n].speech);
+        registerInteractionAndCheckInvite(n);
+      }
+    }
+
+    function guideProcedure() {
+      setPhase(4, true);
+      registerInteractionAndCheckInvite(4);
+      applyBlink(['.el-voice', '.el-pc', '.el-pia-lines', '.el-meter', '.el-headset'], false);
+      const guideText = 'Arriba a la izquierda tienes el PIA. Tienes que comprobar que el cableado desde el PIA hasta las líneas de tensión esté correcto poniendo las puntas del polímetro entre esos puntos.';
+      document.getElementById('phase-title').textContent = 'Guía de procedimiento en el panel (PIA y líneas de tensión)';
+      document.getElementById('phase-desc').textContent = guideText;
+      document.getElementById('meter-bar').classList.remove('alarm');
+      document.getElementById('meter-val').textContent = 'GUÍA ACTIVA · COMPROBAR PIA Y LÍNEAS';
+      speak(guideText);
+    }
+
+    function readMultimeter() {
+      setPhase(3, true);
+      registerInteractionAndCheckInvite(3);
+      applyBlink(['.el-meter', '.el-headset', '.el-voice'], false);
+      playTone('ok');
+      document.getElementById('meter-bar').classList.remove('alarm');
+      document.getElementById('meter-val').textContent = '76,6 V CA · POLÍMETRO PARPADEO ACTIVO';
+      document.getElementById('phase-title').textContent = 'Lectura del Polímetro Bluetooth en Cascos';
+      document.getElementById('phase-desc').textContent = 'El polímetro transmite por Bluetooth a tus cascos: caída de tensión medida de 76,6 voltios en el circuito serie. Valores correctos.';
+      speak('Lectura del polímetro: setenta y seis coma seis voltios en corriente alterna. Conexión correcta.');
+    }
+
+    function probePoint(zone) {
+      document.getElementById('meter-bar').classList.remove('alarm');
+      if (zone === 'pia') {
+        setPhase(2, true);
+        registerInteractionAndCheckInvite(2);
+        applyBlink(['.el-pia-lines', '.el-meter', '.el-headset'], false);
+        playTone('ok');
+        document.getElementById('meter-val').textContent = 'PIA ARRIBA IZQ · LÍNEAS DE TENSIÓN OK';
+        speak('Punto correcto en el PIA de arriba a la izquierda. Cableado hacia las líneas de tensión verificado.');
+      } else if (zone === 's1') {
+        setPhase(2, true);
+        registerInteractionAndCheckInvite(2);
+        applyBlink(['.el-panel', '.el-camera', '.el-headset'], false);
+        playTone('ok');
+        document.getElementById('meter-val').textContent = 'MECANISMO S1 · CONTINUIDAD OK';
+        speak('Punto correcto. Mecanismo de maniobra verificado.');
+      } else if (zone === 'serie') {
+        readMultimeter();
+      } else if (zone === 'error') {
+        setPhase(3, true);
+        registerInteractionAndCheckInvite(3);
+        document.getElementById('meter-bar').classList.add('alarm');
+        applyBlink(['.el-camera', '.el-headset', '.el-danger-zone'], true);
+        playTone('alarm');
+        document.getElementById('meter-val').textContent = '⚠️ ALARMA CÁMARA · BORNE SIN AISLAR';
+        speak('Alarma sonora en cascos. Precaución: borne descubierto o zona de riesgo.');
+      }
+    }
+
+    function runVoiceCommand(cmd) {
+      const text = cmd.toLowerCase();
+      if (text.includes('proceder') || text.includes('indícame') || text.includes('indicame') || text.includes('cómo')) guideProcedure();
+      else if (text.includes('polímetro') || text.includes('polimetro') || text.includes('lectura') || text.includes('medir')) readMultimeter();
+      else if (text.includes('uno') || text.includes('1') || text.includes('voz')) setPhase(1);
+      else if (text.includes('dos') || text.includes('2') || text.includes('cámara')) setPhase(2);
+      else if (text.includes('alarma') || text.includes('fallo') || text.includes('error')) probePoint('error');
+      else if (text.includes('panel') || text.includes('cuatro') || text.includes('4')) setPhase(4);
+    }
+
+    function toggleMic() {
+      const btn = document.getElementById('btn-mic');
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) { alert('Tu navegador o iframe bloquea el micrófono directo. Usa los botones de comando rápido.'); return; }
+      if (!micActive) {
+        recognition = new SpeechRec();
+        recognition.lang = 'es-ES';
+        recognition.continuous = true;
+        recognition.onresult = (e) => runVoiceCommand(e.results[e.results.length - 1][0].transcript);
+        recognition.start();
+        micActive = true;
+        btn.classList.add('active-mic');
+        btn.textContent = '🎙️ Escuchando...';
+      } else {
+        recognition.stop();
+        micActive = false;
+        btn.classList.remove('active-mic');
+        btn.textContent = '🎙️ Activar Micrófono';
+      }
+    }
+
+    window.onload = () => setPhase(1, true);
+  </script>
+</body>
+</html>
